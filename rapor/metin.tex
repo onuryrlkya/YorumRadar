@@ -1,0 +1,280 @@
+\begin{center}
+{\Large\bfseries YorumRadar: Türkçe ürün yorumlarında\\[4pt] olumsuz geri bildirimlerin önceliklendirilmesi}\\[9pt]
+{\large BERTurk ile sınıflandırma, konu keşfi ve kaynaklı arama}
+\end{center}
+\subsection*{Öz}
+Bir e-ticaret platformunda yorumların yalnızca onda birini inceleyebilen bir ekip, olumsuz geri bildirimlerin ne kadarına ulaşabilir? Bu çalışmada Türkçe ürün yorumlarını olumsuzluk puanına göre sıralayarak bu soruya yanıt aradık. Naive Bayes, TF-IDF ile lojistik regresyon ve iki farklı BERTurk eğitimini aynı 23.045 yorum üzerinde karşılaştırdık. Test kümesinde 1.463 olumsuz etiketli yorum bulunuyordu. İkinci BERTurk modeli, ilk 2.304 sırada bunların 1.213'ünü yakaladı. Böylece olumsuz yorumların \%82,91'ine listenin yaklaşık onda birini okuyarak ulaşmak mümkün oldu. Ancak seçilen yorumların yalnızca \%52,65'i olumsuz etiketliydi.
+
+Öncelik listesindeki yorumları BERTopic ile gruplandırdık ve 22 küme elde ettik. Son aşamada, kullanıcı sorularına ilgili yorumlardan yanıt üretmeyi denedik. Dil modelinin bazı alıntıları değiştirdiğini gözlemlediğimiz için uygulamada kaynak metnini doğrudan gösterdik. Bulgular, sıralama başarısıyla yanıtın kaynağa bağlılığını ayrı değerlendirmek gerektiğini gösterdi.
+
+\textbf{Anahtar kelimeler:} Türkçe duygu analizi, BERTurk, sınıf dengesizliği, BERTopic, bilgi erişimi.
+
+\subsection*{Abstract}
+How many negative reviews can a team find if it can read only one in ten reviews? We compared Naive Bayes, TF-IDF with logistic regression and two fine-tuned BERTurk models on 23,045 Turkish product reviews. The second BERTurk model ranked 1,213 of the 1,463 negative reviews within the first 2,304 positions. Recall at this review budget reached 82.91\%, while precision was 52.65\%. BERTopic identified 22 clusters in the selected subset. We also tested retrieval and question answering over these reviews. Generated answers sometimes misquoted the records or inferred unsupported causes. The application therefore displays retrieved review text directly. The results describe an exploratory comparison on a previously inspected test split.
+
+\textbf{Keywords:} Turkish sentiment analysis, review prioritization, information retrieval.
+
+\sayfa{Giriş}
+Bir ürünün görünümünden memnun kalan bir müşteri, aynı yorumda ürünün iki günde bozulduğunu da yazabilir. Böyle bir yorumda hem olumlu hem de olumsuz ifadeler bulunur. Müşteri hizmetleri açısından önemli olan, arıza bildiren bu yorumun uzun bir liste içinde gözden kaçmamasıdır.
+
+Çalışmaya başlarken yorumları olumlu ve olumsuz olarak ayırmanın yeterli olacağını düşündük. İlk deneme sırasında genel doğruluğun yüksek görünmesine rağmen olumsuz yorumların büyük bölümünün kaçırıldığını gördük. Bu nedenle araştırma sorusunu, inceleme kapasitesi sınırlı bir ekibin karşılaşacağı duruma göre yeniden ele aldık.
+
+\subsection{Araştırma soruları}
+\begin{enumerate}
+\item Eğitim verisindeki sınıf dağılımı, olumsuz yorumların bulunmasını nasıl etkiliyor?
+\item Yorumların \%5'i, \%10'u veya \%20'si incelendiğinde hangi model daha fazla olumsuz yorumu öne çıkarıyor?
+\item Öncelikli yorumlar gruplandırıldığında hangi ürünler ve sorunlar birlikte görülüyor?
+\item Bir dil modeli, getirilen yorumları ne ölçüde doğru aktarabiliyor?
+\end{enumerate}
+
+\subsection{İlgili çalışmalar ve kapsam}
+Türkçe e-ticaret yorumlarında klasik makine öğrenmesi yöntemleri daha önce karşılaştırılmıştır \cite{turk}. Türkçe dil modellerini karşılaştıran bir başka çalışmada ise dengeli bir yorum kümesinde BERTurk dahil farklı modeller incelenmiştir \cite{turk2}. BERT'in iki yönlü bağlam temsili ve farklı görevlere uyarlanabilmesi, bu çalışmada Türkçe bir BERT modeli seçmemizin temel nedenidir \cite{bert,berturk}.
+
+Bu projenin katkısı, mevcut yöntemleri aynı iş akışında incelemesidir. Örneğin bir modelin karar eşiğini değiştirmek, olumsuz saydığı yorumların sayısını değiştirir. Aynı modelin puanlarına göre oluşturulan ilk 100 kayıt ise değişmez. Bu ayrım, inceleme kapasitesine dayalı bir uygulama tasarlarken önemlidir.
+
+Çalışmada gerçek bir işletmenin günlük iş yükü ölçülmedi. İnceleme oranları karşılaştırma amacıyla seçildi. Veri setindeki olumsuz etiket, bir şikâyetin doğrulandığı veya acil işlem gerektirdiği anlamına gelmez.
+
+\sayfa{Veri seti ve deney düzeni}
+Winvoker tarafından yayımlanan Türkçe duygu analizi veri setinin \textit{urun\_yorumlari} bölümü kullanıldı \cite{data}. Farklı kaynaklardan gelen metinlerin sonuçları etkilemesini azaltmak için sosyal medya, mağaza yorumları ve ansiklopedi metinleri dışarıda bırakıldı. Ürün yorumları bölümünde iki etiket bulundu. Olumsuz sınıf 1, olumlu sınıf 0 olarak kodlandı.
+
+\begin{table}[!ht]\small\centering
+\caption{Ürün yorumlarının temizleme öncesi ve sonrası dağılımı}
+\begin{tabular}{lrrr}\toprule
+Bölüm & Olumlu & Olumsuz & Toplam\\\midrule
+Ham eğitim &197.319&13.374&210.693\\
+Temiz eğitim &195.000&13.256&208.256\\
+Ham test &22.008&1.482&23.490\\
+Temiz test &21.582&1.463&23.045\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ön işleme}
+Önce Türkçedeki I ve İ harfleri dikkate alınarak metinler küçük harfe dönüştürüldü. Noktalama işaretleri kaldırıldı, sözcükler tek boşlukla birleştirildi. Normalizasyon sonrası boş kalan veya daha önce görülen bir metin tekrar alınmadı. Önce eğitim dosyası işlendiği için eğitimdeki bir metnin aynı biçimi testte tutulmadı. Anlamı aynı olan farklı yazımlar yine de iki kümede bulunabilir.
+
+Bu işlem sıklık tabanlı modellerin sözcük dağarcığını sadeleştirdi. Öte yandan büyük harf duyarlı BERTurk modeline de aynı metinleri verdik. Büyük harfler ve ünlem gibi duygu ipuçları bu sırada kayboldu. Ham metinle yapılacak ayrı bir deney bu kararın etkisini gösterebilir.
+
+\subsection{Eğitim ve doğrulama ayrımı}
+İlk karşılaştırma için her sınıftan 4.000 yorum seçildi. V2'de bu örnekler korunup her sınıfa 8.000 yorum daha eklendi. Böylece toplam 24.000 eğitim örneğine ulaşıldı. Kalan havuzdan 11.700 olumlu ve 795 olumsuz yorum doğrulama için ayrıldı. Bu dağılım, test kümesindeki yaklaşık \%6,35 olumsuz yorum oranına yakındır.
+
+V2 eğitim, doğrulama ve test kümeleri arasında birebir metin çakışması kontrol edildi. Ön denemede kullanılan tam eğitim havuzu daha genişti. Bu nedenle doğrulama kümesini sadece V2'nin tur ve eşik seçimi için kullandık.
+
+\sayfa{Ön deney ve değerlendirme ölçütleri}
+İlk olarak sözcük sayılarına dayalı çok terimli Naive Bayes modeli kuruldu. Sözcüklerin sınıf içindeki olasılıkları hesaplanırken Laplace düzeltmesi kullanıldı. İlk eğitimde verinin tamamı, ikinci eğitimde ise 13.256 olumsuz ve rastgele seçilmiş 13.256 olumlu yorum kullanıldı. İki model de aynı test verisinde değerlendirildi.
+
+\begin{table}[!ht]\small\centering
+\caption{Naive Bayes ön deneyinde sınıf dağılımının etkisi (\%)}
+\begin{tabular}{lrrrr}\toprule
+Eğitim & Doğruluk & Kesinlik & Yakalama & F1\\\midrule
+Doğal dağılım &94,38&72,06&18,87&29,90\\
+Dengeli alt küme &85,22&28,00&84,55&42,07\\\bottomrule
+\end{tabular}
+\end{table}
+
+Doğal dağılımla eğitilen model 1.463 olumsuz yorumdan yalnızca 276'sını buldu. Model bütün yorumlara olumlu deseydi bile doğruluğu yaklaşık \%93,65 olacaktı. Bu karşılaştırma doğruluğun neden tek başına yanıltıcı olabileceğini gösterdi. Dengeli eğitimde 1.237 olumsuz yorum bulundu, fakat 3.181 olumlu yorum da yanlış alarm oluşturdu.
+
+\subsection{İnceleme kapasitesinin ölçülmesi}
+Yorumları modelin olumsuzluk puanına göre büyükten küçüğe sıraladık. İlk $k$ kayıtta bulunan olumsuz etiketli yorum sayısına $H_k$, testteki toplam olumsuz yorum sayısına $N_-$ dersek,
+\[
+  \mathrm{Kesinlik@}k=\frac{H_k}{k},\qquad
+  \mathrm{Yakalama@}k=\frac{H_k}{N_-}.
+\]
+Örneğin 100 yorumun 60'ı olumsuzsa listedeki kesinlik \%60'tır. Testte toplam 300 olumsuz yorum bulunuyorsa aynı listenin yakalama oranı \%20 olur.
+
+\begin{table}[!ht]\small\centering
+\caption{Ön deneyde ilk sıralarda yakalanan olumsuz yorumların oranı}
+\begin{tabular}{lrrr}\toprule
+İncelenen pay & Kayıt & Doğal dağılım & Dengeli alt küme\\\midrule
+\%5&1.152&\%41,01&\%40,81\\
+\%10&2.304&\%57,83&\%64,94\\
+\%20&4.609&\%74,16&\%85,10\\\bottomrule
+\end{tabular}
+\end{table}
+
+Dengeleme ilk \%5'te küçük bir düşüşe yol açtı. En belirgin fark ilk \%20'de görüldü. Bu deneyde eğitim boyutu da değiştiği için farkın tamamını sınıf oranına bağlayamayız.
+
+\sayfa{Model eğitimi ve karşılaştırma}
+Multinomial Naive Bayes (NB) için her sözcüğün iki sınıfta kaç kez geçtiğini saydık. Bir sınıfta hiç görülmeyen sözcükler için Laplace düzeltmesi kullandık. İkinci yöntemde TF-IDF ile birçok yorumda ortak olan sözcüklerin ağırlığını azalttık. Lojistik regresyon (LR) bu özelliklerden olumsuzluk puanı üretti.
+
+“Güzel” sözcüğü “hiç güzel değil” ifadesinde farklı bir anlam kazanır. Bu tür bağlamları işleyebilmek için önceden eğitilmiş BERTurk modeline iki sınıflı bir karar katmanı ekledik. Eğitim sırasında dil modelinin ağırlıklarını da güncelledik. İlk denemede klasik modellerle aynı 8.000 örneği kullandık.
+
+V2 için 24.000 örnekle üç tur eğitim yaptık. Girdi uzunluğunu 128 belirteçle sınırladık. AdamW ile öğrenme oranını $2\times10^{-5}$, grup büyüklüğünü 16, rastgelelik tohumunu 42 seçtik. Ortalama kesinlik (AP), farklı eşiklerdeki kesinlik değerlerini yakalama oranındaki artışla ağırlıklandırır. Doğrulama AP değerleri sırasıyla 0,7636, 0,7699 ve 0,7367 oldu. En yüksek değeri veren ikinci turu seçtik.
+
+\resim{1}{egitim.png}{Solda testte yakalama oranları, sağda V2 için doğrulama sonuçları.}
+\begin{table}[!ht]\small\centering
+\caption{Test sonuçları. Son üç sütun yakalama yüzdesidir.}
+\begin{tabular}{lrrrrr}\toprule
+Yöntem&AP&F1 (0,50)&İlk \%5&İlk \%10&İlk \%20\\\midrule
+NB&0,4249&0,4003&38,28&60,90&82,91\\
+TF-IDF + LR&0,5259&0,3883&44,70&66,64&85,58\\
+BERTurk V1&0,6619&0,5079&54,82&79,02&92,14\\
+BERTurk V2&0,7538&0,5906&59,40&82,91&93,64\\\bottomrule
+\end{tabular}
+\end{table}
+
+İlk 2.304 sırada NB 891, lojistik regresyon 975, BERTurk V1 ise 1.156 olumsuz yorum buldu. V2 aynı listede 1.213 olumsuz örneğe ulaştı. Rastgele seçimde beklenen sayı yaklaşık 146'dır.
+
+\sayfa{İnceleme kapasitesi ve karar eşiği}
+\begin{table}[!ht]\small\centering
+\caption{V2 ile sıralanan listede inceleme kapasitesinin etkisi}
+\begin{tabular}{rrrrr}\toprule
+Okunan&Olumsuz&Olumlu&Kesinlik&Kaçırılan olumsuz\\\midrule
+1.152&869&283&\%75,43&594\\
+2.304&1.213&1.091&\%52,65&250\\
+4.609&1.370&3.239&\%29,72&93\\\bottomrule
+\end{tabular}
+\end{table}
+
+İlk 1.152 yorumdan sonra aynı sayıda yorum daha okumak 344 ek olumsuz yorum kazandırdı. Listeyi 2.304'ten 4.609'a çıkardığımızda ise 157 ek olumsuz yorum bulduk. Listenin sonuna doğru aynı emekle daha az olumsuz yoruma ulaşılıyor.
+
+\subsection*{Tek bir yorum için nasıl karar verilir?}
+Uygulamaya tek bir yorum girildiğinde V2 puanını bir eşikle karşılaştırdık. İlk denemede 0,50 değerini kullandık. İkinci eşiği doğrulama kümesinde kesinlik ve yakalamanın harmonik ortalaması olan F1 değerini en yüksek yapan noktadan seçtik.
+\resim{1}{analiz.png}{BERTurk V2 için iki karar eşiğinde test sonuçları.}
+
+\begin{table}[!ht]\small\centering
+\caption{Olumsuz sınıf için eşik karşılaştırması}
+\begin{tabular}{lrrrrr}\toprule
+Eşik&Kesinlik&Yakalama&F1&Yanlış alarm&Kaçırılan\\\midrule
+0,50&\%44,66&\%87,15&0,5906&1.580&188\\
+0,97870&\%65,64&\%73,14&0,6919&560&393\\\bottomrule
+\end{tabular}
+\end{table}
+
+Eşiği yükselttiğimizde incelemeye gönderilen kayıt sayısı 2.855'ten 1.630'a düştü. Bunların 1.070'i olumsuz etiketliydi. Böylece 1.020 yanlış alarmı önlerken 205 ek olumsuz yorumu kaçırdık.
+
+Her bildirimin tek tek okunduğu bir uygulamada yüksek eşik iş yükünü azaltabilir. Bir geri bildirimi atlamanın daha fazla sorun yaratacağı durumda düşük eşik tercih edilebilir. İki seçeneği arayüzde kullanıcıya bıraktık.
+
+\sayfa{Öncelikli yorumlarda konu keşfi}
+İlk 2.304 yorumun hangi konularda birbirine benzediğini inceledik. Kümeleme sırasında duygu etiketlerini kullanmadık. Öncelik listesinde olumlu etiketli yorumları da tuttuk. Böylece inceleme yapan kişinin karşısına çıkacak listeyi olduğu gibi değerlendirdik.
+
+\subsection*{Yorumları gruplandırma}
+Çok dilli paraphrase-multilingual-MiniLM-L12-v2 modeliyle her yorum için bir vektör oluşturduk. UMAP ile vektörleri beş boyuta indirdik. Komşu sayısını 15 seçtik ve kosinüs uzaklığını kullandık. HDBSCAN ile yoğun bölgeleri bulurken en küçük küme büyüklüğünü 20, minimum örnek sayısını 5 olarak ayarladık.
+
+BERTopic, her kümedeki metinleri bir araya getirerek o kümeyi diğerlerinden ayıran sözcükleri c-TF-IDF ile belirler \cite{topic}. Tek sözcükleri ve iki sözcüklü ifadeleri birlikte kullandık.
+\resim{.84}{harita.png}{Öncelikli yorumların iki boyutlu UMAP görünümü. Gri noktalar bir kümeye atanamayan yorumları gösteriyor.}
+
+Görsel için iki boyutlu indirgemeyi ayrıca yaptık. Haritada yakın görünen iki noktanın aynı kümeye ait olması gerekmiyor. Küme üyeliğini beş boyutlu gösterim üzerinden belirledik.
+
+\sayfa{Kümelerin yorumlanması}
+Yorumların 1.691'i (\%73,39) toplam 22 kümeye dağıldı. Kalan 613 yorumun 317'si olumsuz, 296'sı olumlu etiketliydi. HDBSCAN bu yorumlara $-1$ kodunu verdi. Bunları tek bir konu gibi değerlendirmedik.
+\resim{.92}{konular.png}{Kümelerin büyüklükleri ve onları ayırt eden ifadeler.}
+
+\subsection*{Ürün türü ile sorun türü arasındaki fark}
+Telefon sözcüğünün öne çıktığı 381 yorumluk grupta 184 olumsuz etiket vardı. Fare ve modem gibi farklı cihazlara ilişkin yorumlar da bu gruba girdi. Bu nedenle 381 kaydın tamamını telefon arızası olarak saymak yanıltıcı olur.
+
+Koku ile ilgili 138 yorumun 81'i, kargo ile ilgili 136 yorumun ise 56'sı olumsuz etiketliydi. Sayıları birbirine yakın bu iki kümenin duygu dağılımları farklıydı. Kargo sözcüğü hem teslimatın gecikmesini hem de paketin hızlı ulaşmasını anlatan yorumlarda geçebilir.
+
+Bu dağılımlar V2'nin öncelik verdiği alt kümeye aittir. Tüm müşterilerin en sık karşılaştığı sorunu bu grafikten çıkaramayız. Bu nedenle sonraki aşamada kullanıcıya doğrudan ilgili yorumları getirmeyi denedik.
+
+\sayfa{Soruyla ilgili yorumların bulunması}
+“Kargom geç geldi ve kutu hasarlıydı” ifadesini aradığımız ilk denemede en üstte geç teslimattan söz eden bir yorum yer aldı. İkinci sırada ise bir ayakkabılık yorumu vardı. Benzer kelimeler taşıyan sonuçların sorunun her bölümüne yanıt vermediğini gördük.
+
+\subsection*{Arama yöntemleri}
+BM25 ile sorgudaki sözcüklerin yorumlarda geçmesine dayalı bir sıralama yaptık. İkinci yöntemde çok dilli E5-small modeliyle soru ve yorumların vektörlerini çıkardık \cite{e5}. Normalleştirilmiş vektörler arasında iç çarpım kullanarak FAISS ile arama yaptık. Üçüncü yöntemde iki listenin ilk 20'şer adayını birleştirdik. Tekrarları ayıkladıktan sonra BGE-reranker-v2-m3 ile soru ve yorum çiftlerini yeniden puanladık.
+
+\subsection*{İlgili yorum nasıl belirlendi?}
+Önce her soru için belirlediğimiz üç örnek yorumun kimliklerini ilk on sonuçta aradık. Parfüm ve pil sorularında hiçbir yöntem bu örnekleri getiremedi. Ses sorusunda BM25 bir, diğer iki yöntem ikişer örnek getirdi. Ancak 9701 numaralı yorum parfüm kokusunun beş dakikada kaybolduğunu anlatıyordu ve örnekler arasında yoktu. Sabit listeyle yapılan kontrol böyle geçerli yanıtları kaçırıyordu.
+
+Bunun üzerine yöntemlerin döndürdüğü sonuçları birleştirip soruyla ilgilerini yapay zekâ desteğiyle yeniden inceledik. Örneğin ses sorusunda koşu bandı gürültüsünden bahseden 5710 numaralı kaydı ilgisiz saydık.
+
+\begin{table}[!ht]\small\centering
+\caption{Geriye dönük incelemede ilk on sonuç içinde ilgili bulunan yorum sayısı}
+\begin{tabular}{lrrr}\toprule
+Soru konusu&BM25&E5&Birleşik ve yeniden sıralı\\\midrule
+Parfüm kalıcılığı&2&8&9\\
+Pil süresi&3&8&9\\
+Ses&4&6&7\\\midrule
+Toplam&9/30&22/30&25/30\\\bottomrule
+\end{tabular}
+\end{table}
+
+Bu üç soruda ilk on sonucun ortalama kesinliği sırasıyla \%30, \%73,33 ve \%83,33 oldu. İlgililik kararlarını sonuçları gördükten sonra verdik. Bağımsız değerlendiricilerin daha geniş bir soru listesiyle aynı sonuçlara ulaşıp ulaşmayacağını bilmiyoruz.
+
+\sayfa{Kaynağa dayalı yanıt üretimi}
+Arama sonucunda bulunan yorumları dil modeline vererek kaynak gösteren kısa yanıtlar üretmeyi denedik. Bu yaklaşımda arama ve metin üretimi birlikte kullanılır \cite{rag}. Duygu sınıflandırma görevini eğittiğimiz BERTurk üstlendi. Yanıt üretiminde ise hazır Qwen modellerini ek eğitim yapmadan kullandık \cite{qwen}.
+
+\subsection*{Kaynak vermek yeterli oldu mu?}
+V4'te Qwen2.5-1.5B-Instruct ile üç soruyu kaynaklı ve kaynaksız sorduk. Kaynaksız denemede “Evet, pil çok kısa sürede tükenir.” gibi kesin bir yanıt aldık. Denemelerde geçerli kaynak gösterimini doğrulayamadık.
+
+V4.1'de dört bitlik Qwen2.5-7B-Instruct modeline her soru için aynı beş yorumu, yorum başına en fazla 750 karakterle sunduk. İlk istemde sadece yönerge verdik. İkinci isteme fermuarla ilgili bir örnek ekledik. Garanti sorusunu, yeterli kanıt olmadığında modelin yanıt vermekten kaçınıp kaçınmadığını görmek için kullandık.
+
+\begin{table}[!ht]\small\centering
+\caption{Kaynakta eşleşen alıntı sayısı / üretilen alıntı sayısı}
+\begin{tabular}{lrr}\toprule
+Soru&Örneksiz istem&Tek örnekli istem\\\midrule
+Parfüm&0/3&3/4\\
+Pil&3/3&1/1\\
+Ses&3/3&2/3\\
+Garanti&0/0&2/3\\\midrule
+Toplam&6/9&8/11\\\bottomrule
+\end{tabular}
+\end{table}
+
+Büyük harf ve boşluk farklarını gidererek 3--20 sözcüklük alıntıları ilgili kaynakta aradık. 20 alıntının 14'ü eşleşti. Parfüm sorusunda model üç alıntı sınırını aştı. Garanti satırındaki 0/0, alıntı bulunmadığını gösteriyor. Her iki istemde de model yeterli dayanak olmadan yanıt verdi. Bir alıntının metinde geçmesi, garantiyle ilgili çıkarımı desteklediği anlamına gelmiyor.
+
+\subsection*{V4.2 ile yapılan düzeltme}
+Kayıtlı sonuçları Python ile tekrar işledik. Kaynak kimliklerini kontrol ettik, gerektiğinde sözcük başlangıçlarına dayalı kurallarla seçim yaptık ve metni doğrudan kayıttan aldık. Böylece gösterilen 10 parçanın tamamı kaynakla eşleşti. Garanti sorusunda iki yanıtı da kuralla engelledik. Bu sonuç, yazılımın metni kopyalama biçiminden kaynaklanıyor. Bu aşamada yeni bir model eğitmedik.
+
+\sayfa{YorumRadar uygulaması}
+Deneyleri Gradio ile hazırladığımız beş sekmeli bir arayüzde bir araya getirdik. Genel bakış ve deney sonuçları sekmeleri çalışmanın kapsamını ve ölçümleri gösteriyor. Diğer üç sekmede tek yorum sınıflandırma, konu keşfi ve kaynaklı arama yapılabiliyor.
+\begin{figure}[!ht]\centering\includegraphics[width=.98\linewidth,trim=0 0 0 55bp,clip]{app.png}\caption{Yorum analizi ekranında BERTurk V2 ile yapılan deneme.}\end{figure}
+
+\subsection*{Olumlu başlayıp olumsuz biten bir yorum}
+“Ürün çok güzel görünüyor fakat iki gün kullandıktan sonra bozuldu. Satıcı mesajlarıma cevap vermiyor.” yorumunu uygulamaya girdik. Drive'dan yüklediğimiz V2 modeli 0,99829 puan üretti. Puan seçilen 0,97870 eşiğini geçtiği için ekranda olumsuz sonucu gösterildi. Bu örnek uygulamanın çalışmasını gösteriyor. Puanı kalibre edilmiş bir güven yüzdesi olarak yorumlamıyoruz.
+
+\subsection*{Kaynaklı asistan}
+Uygulamada BM25 ve karakter tabanlı TF-IDF ile arama yapılabiliyor. E5 ve BGE seçenekleri de bulunuyor. Varsayılan ayarda Qwen kapalıdır. Açıldığında görevi kaynak kimliği seçimiyle sınırlıdır. Ekrandaki metin kayıttan alınır. Bu nedenle önceki sayfalardaki üretim deneyiyle uygulamanın varsayılan davranışı farklıdır. Tüm ayar birleşimlerini ayrı ayrı test etmedik.
+
+\sayfa{Tartışma ve sonuç}
+\subsection*{Araştırma sorusuna yanıt}
+İnceleme kapasitesi yaklaşık onda bir olan bir ekip, bu test kümesinde BERTurk V2 sıralamasını kullanarak 1.463 olumsuz yorumun 1.213'üne ulaşabilirdi. Aynı sayıda yorum rastgele seçilseydi ortalama 146 olumsuz yorum beklenirdi. Sıralamanın en somut yararı, ekibin ilk okuyacağı yorumların seçiminde ortaya çıktı.
+
+Bunun bir maliyeti de var. İlk 2.304 kaydın 1.091'i olumlu etiket taşıyordu. Öte yandan listenin dışında 250 olumsuz yorum kaldı. Dolayısıyla ilk onda birlik kısmı bir inceleme listesi olarak kullanmak ve kalan yorumlardan da düzenli örnek almak uygun olabilir. Bu önerinin gerçek bir ekipte ne kadar zaman kazandıracağını ölçmedik.
+
+\subsection*{Deneyin sınırları}
+V1 ile V2 arasında hem örnek sayısını hem de eğitim ve model seçimi sürecini değiştirdik. AP değerindeki artışın ne kadarının daha fazla veriden geldiğini ayırmak için iki modeli aynı eğitim düzeninde tekrar denemek gerekir. Ayrıca tek rastgelelik tohumu kullandık ve projenin ilk aşamalarında aynı test kümesindeki sonuçları gördük. Bu durum bağımsız bir son test yapma olanağımızı sınırladı.
+
+Yorumlar ürün, satıcı ve teslimat hakkında aynı anda farklı duygular içerebiliyor. Tek bir duygu etiketi, müşterinin hangi konuda memnuniyetsiz olduğunu göstermiyor. Konu kümelerinde farklı ürünlerin bir araya gelmesi de bu ayrımı zorlaştırdı. Sonraki bir çalışmada bir yorumun birden fazla sorun türüne atanması incelenebilir.
+
+\subsection*{Çalışmadan çıkan sonuç}
+Deney boyunca en belirgin farkı, ilgili yorumu bulmakla o yoruma dayanarak doğru bir yanıt vermek arasında gördük. Garanti sorusunda kaynaktan alınan bazı ifadeler doğruydu ancak müşteriye verilen yanıtı desteklemiyordu. Bu gözlem üzerine uygulamada kullanıcının asıl yorumu okuyabilmesini öncelikli tuttuk.
+
+\subsection*{Tekrar üretim ve çalışma notu}
+Deneyleri Google Colab üzerinde yürüttük. V2 kaydında PyTorch 2.14.1, Transformers 5.24.1 ve scikit-learn 1.6.1 kullanıldı. Kodların hazırlanmasında, arama sonuçlarının incelenmesinde ve raporun yazımında üretken yapay zekâ desteği alındı. Sayısal sonuçlar deney çıktılarından derlendi.
+
+
+\begingroup\small\linespread{1.05}\selectfont\renewcommand{\refname}{Kaynakça}
+\begin{thebibliography}{99}
+\bibitem{turk} \href{https://dergipark.org.tr/tr/pub/veri/article/1354187}{E-Ticaret Sitelerindeki Türkçe Ürün Yorumları Üzerine Makine Öğrenmesi Algoritmaları ile Duygu Analizi}. Veri Bilimi, 2023.
+\bibitem{turk2} \href{https://dergipark.org.tr/tr/pub/ejt/article/1592448}{Sentiment Analysis in Turkish Using Language Models: A Comparative Study}. DergiPark.
+\bibitem{bert} Devlin, J., Chang, M.-W., Lee, K. ve Toutanova, K. (2019). \href{https://aclanthology.org/N19-1423/}{BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding}. NAACL-HLT, 4171--4186.
+\bibitem{berturk} dbmdz. \href{https://huggingface.co/dbmdz/bert-base-turkish-cased}{BERTurk, bert-base-turkish-cased}. Hugging Face model kartı.
+\bibitem{data} Winvoker. \href{https://huggingface.co/datasets/winvoker/turkish-sentiment-analysis-dataset}{Turkish Sentiment Analysis Dataset}. Hugging Face, sürüm 4bd9103. CC BY-SA 4.0.
+\bibitem{topic} Grootendorst, M. (2022). \href{https://arxiv.org/abs/2203.05794}{BERTopic: Neural topic modeling with a class-based TF-IDF procedure}. arXiv:2203.05794.
+\bibitem{e5} Wang, L. ve diğerleri (2024). \href{https://arxiv.org/abs/2402.05672}{Multilingual E5 Text Embeddings: A Technical Report}. arXiv:2402.05672.
+\bibitem{rag} Lewis, P. ve diğerleri (2020). \href{https://arxiv.org/abs/2005.11401}{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks}. NeurIPS.
+\bibitem{qwen} Qwen Team (2024). \href{https://arxiv.org/abs/2412.15115}{Qwen2.5 Technical Report}. arXiv:2412.15115.
+\bibitem{ders} Şimşek, M. \href{https://github.com/muratsimsek003/YZM423_LLM}{Büyük Dil Modelleri ders materyalleri}. GitHub.
+\end{thebibliography}
+\subsection*{Veri kullanım notu}
+Ürün yorumlarını Winvoker veri kümesinden seçtik. Türkçe küçük harf dönüşümü, noktalama temizliği ve tekrarların ayıklanması sonrasında öncelik puanlarını ekledik. Paylaşılan işlenmiş yorum alt kümesi kaynakla aynı \href{https://creativecommons.org/licenses/by-sa/4.0/}{CC BY-SA 4.0} lisansına tabidir.
+
+
+\endgroup\clearpage\section*{Ek A. İlk model karşılaştırmasının çıktıları}
+Aşağıdaki grafik, V2 eğitiminden önce elde ettiğimiz ilk karşılaştırmayı gösteriyor. Her model aynı 4.000 olumlu ve 4.000 olumsuz yorumla eğitildi. Kesikli çizgi, rastgele seçimde beklenen yakalama oranını gösteriyor.
+\resim{.80}{pilot.png}{İlk deneydeki üç modelin rastgele seçimle karşılaştırılması.}
+\begin{table}[!ht]\small\centering
+\caption{İnceleme listesinde bulunan olumsuz yorum sayısı ve kesinlik}
+\begin{tabular}{llrrr}\toprule
+Yöntem&Ölçüt&1.152 yorum&2.304 yorum&4.609 yorum\\\midrule
+NB&Sayı&560&891&1.213\\
+&Kesinlik&\%48,61&\%38,67&\%26,32\\\midrule
+TF-IDF + LR&Sayı&654&975&1.252\\
+&Kesinlik&\%56,77&\%42,32&\%27,16\\\midrule
+BERTurk V1&Sayı&802&1.156&1.348\\
+&Kesinlik&\%69,62&\%50,17&\%29,25\\\bottomrule
+\end{tabular}
+\end{table}
+
+İlk 1.152 sıraya baktığımızda BERTurk V1, lojistik regresyondan 148 fazla olumsuz yorum buldu. İnceleme sınırını 4.609'a çıkardığımızda fark 96'ya düştü. Bu sonuç, model seçiminin özellikle az sayıda yorum okunabildiğinde önem kazandığını düşündürüyor.
+
+Ön deneydeki dengeli Naive Bayes modeli her sınıftan 13.256 yorum kullanmıştı. Bu ekteki NB modelinde sınıf başına 4.000 yorum kullanıldığı için iki deneyin değerleri farklıdır.

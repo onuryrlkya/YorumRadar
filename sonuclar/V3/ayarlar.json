@@ -1,0 +1,13 @@
+{
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "sorgu": "Kargom geç geldi ve kutu hasarlıydı",
+  "seed": 42,
+  "min_cluster_size": 20,
+  "min_samples": 5,
+  "versions": {
+    "bertopic": "0.17.4",
+    "umap-learn": "0.5.12",
+    "hdbscan": "0.8.44",
+    "sentence-transformers": "5.7.0"
+  }
+}

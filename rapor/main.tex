@@ -1,0 +1,18 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec,graphicx,booktabs,geometry,hyperref}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\IfFileExists{Times New Roman.ttf}{\setmainfont{Times New Roman.ttf}[BoldFont={Times New Roman Bold.ttf},ItalicFont={Times New Roman Italic.ttf},BoldItalicFont={Times New Roman Bold Italic.ttf}]}{\setmainfont{texgyretermes-regular.otf}[BoldFont=texgyretermes-bold.otf,ItalicFont=texgyretermes-italic.otf,BoldItalicFont=texgyretermes-bolditalic.otf]}}
+\geometry{margin=25mm}
+\hypersetup{hidelinks}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\linespread{1.25}
+\raggedbottom\sloppy
+\clubpenalty=10000\widowpenalty=10000
+\renewcommand{\figurename}{Şekil}
+\renewcommand{\tablename}{Tablo}
+\newcommand{\sayfa}[1]{\section{#1}}
+\newcommand{\resim}[3]{\begin{figure}[!ht]\centering\includegraphics[width=#1\linewidth]{#2}\caption{#3}\end{figure}}
+\begin{document}
+\thispagestyle{empty}\input{kapak}\clearpage
+\input{metin}
+\end{document}

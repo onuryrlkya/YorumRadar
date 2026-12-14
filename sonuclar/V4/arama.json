@@ -1,0 +1,200 @@
+[
+  {
+    "soru": "Parfümün kokusu neden hemen uçuyor?",
+    "yontem": "BM25",
+    "hedef": [
+      21820,
+      4541,
+      21433
+    ],
+    "ilk10": [
+      10486,
+      22948,
+      9943,
+      9808,
+      44,
+      21272,
+      19972,
+      15126,
+      19394,
+      1716
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Parfümün kokusu neden hemen uçuyor?",
+    "yontem": "E5",
+    "hedef": [
+      21820,
+      4541,
+      21433
+    ],
+    "ilk10": [
+      5039,
+      14129,
+      9701,
+      5640,
+      1271,
+      16853,
+      4257,
+      1042,
+      7722,
+      8600
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Parfümün kokusu neden hemen uçuyor?",
+    "yontem": "Hibrit+BGE",
+    "hedef": [
+      21820,
+      4541,
+      21433
+    ],
+    "ilk10": [
+      9701,
+      20172,
+      9943,
+      8600,
+      5039,
+      14129,
+      4257,
+      16853,
+      10486,
+      7722
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Pil çok kısa sürede tükeniyor mu?",
+    "yontem": "BM25",
+    "hedef": [
+      17915,
+      11462,
+      19783
+    ],
+    "ilk10": [
+      18587,
+      16516,
+      1382,
+      10662,
+      7626,
+      195,
+      16871,
+      18397,
+      20357,
+      3849
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Pil çok kısa sürede tükeniyor mu?",
+    "yontem": "E5",
+    "hedef": [
+      17915,
+      11462,
+      19783
+    ],
+    "ilk10": [
+      5570,
+      6953,
+      8843,
+      1382,
+      7045,
+      20424,
+      15060,
+      2312,
+      12097,
+      4113
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Pil çok kısa sürede tükeniyor mu?",
+    "yontem": "Hibrit+BGE",
+    "hedef": [
+      17915,
+      11462,
+      19783
+    ],
+    "ilk10": [
+      1382,
+      5570,
+      20357,
+      8843,
+      18490,
+      7045,
+      10662,
+      15060,
+      2312,
+      16516
+    ],
+    "eslesen": 0
+  },
+  {
+    "soru": "Ses netliği ve kalitesiyle ilgili sorunlar neler?",
+    "yontem": "BM25",
+    "hedef": [
+      20964,
+      19227,
+      17281
+    ],
+    "ilk10": [
+      19227,
+      3363,
+      8305,
+      20313,
+      18329,
+      5710,
+      21646,
+      7,
+      20259,
+      4775
+    ],
+    "eslesen": 1
+  },
+  {
+    "soru": "Ses netliği ve kalitesiyle ilgili sorunlar neler?",
+    "yontem": "E5",
+    "hedef": [
+      20964,
+      19227,
+      17281
+    ],
+    "ilk10": [
+      19227,
+      17281,
+      17115,
+      8372,
+      10303,
+      22879,
+      18582,
+      11945,
+      3363,
+      4887
+    ],
+    "eslesen": 2
+  },
+  {
+    "soru": "Ses netliği ve kalitesiyle ilgili sorunlar neler?",
+    "yontem": "Hibrit+BGE",
+    "hedef": [
+      20964,
+      19227,
+      17281
+    ],
+    "ilk10": [
+      19227,
+      3363,
+      5710,
+      22751,
+      17281,
+      8372,
+      6657,
+      10303,
+      20215,
+      7
+    ],
+    "eslesen": 2
+  }
+]
